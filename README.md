@@ -19,3 +19,7 @@ RC10 (1.0.0-rc.10) – installationsportal för Proxmox med Windows Setup EXE oc
 ```
 
 Installationen skapar en ny LXC med Nginx, dokumentation och nedladdningar. Befintliga containrar skrivs inte över. Installationsportalen är privat som standard. Windows-installationsfilen är osignerad. Release candidate: fysisk Proxmox- och Windows-installation är ännu inte verifierad.
+
+## Fast IPv4 för CT 146
+
+`install-proxmox-static.sh` väljer `esplundia-local`, vmbr0 och nästa ARP-lediga kandidat i ett av användaren angivet DHCP-undantaget IPv4-intervall. Kräver iputils-arping. Ändrar inte DHCP eller DNS. Publikt läge kräver uttryckligt godkännande. Skriptet avbryter om CT 146 finns.
