@@ -23,3 +23,5 @@ Installationen skapar en ny LXC med Nginx, dokumentation och nedladdningar. Befi
 ## Fast IPv4 för CT 146
 
 `install-proxmox-static.sh` väljer `esplundia-local`, vmbr0 och nästa ARP-lediga kandidat i ett av användaren angivet DHCP-undantaget IPv4-intervall. Kräver iputils-arping. Ändrar inte DHCP eller DNS. Publikt läge kräver uttryckligt godkännande. Skriptet avbryter om CT 146 finns.
+
+Den fasta IPv4-installationen använder 2 GiB disk och 512 MiB RAM. RC10-originalet är bevarat; diskändringen sker i en verifierad lokal kopia. Publik portal är förvald och bekräftas innan skapande.

@@ -11,7 +11,7 @@ BRIDGE=vmbr0
 STORAGE=esplundia-local
 CTID=146
 HOST=esplundia.local
-pvesm status --content rootdir | awk -v s="$STORAGE" '$1==s && $3=="active" && $6>=4194304 {f=1} END{exit !f}' || { echo "Lagringen $STORAGE saknas eller har mindre än 4 GiB ledigt." >&2; exit 1; }
+pvesm status --content rootdir | awk -v s="$STORAGE" '$1==s && $3=="active" && $6>=2097152 {f=1} END{exit !f}' || { echo "Lagringen $STORAGE saknas eller har mindre än 2 GiB ledigt." >&2; exit 1; }
 CLUSTER=$(pvesh get /cluster/resources --type vm --output-format json)
 OCCUPIED=$(python3 -c 'import json,sys; print("yes" if any(str(x.get("vmid"))==sys.argv[1] for x in json.load(sys.stdin)) else "no")' "$CTID" <<< "$CLUSTER")
 if [[ "$OCCUPIED" == yes ]]; then
@@ -68,7 +68,7 @@ else: sys.exit('Ingen ledig kandidat i intervallet.')
 PY
 )
 echo "Föreslagen fast IP: $IP_MODE, gateway $GATEWAY"
-echo "Plan: CT $CTID, $STORAGE, 4 GiB, DNS $HOST, publik nedladdningsportal."
+echo "Plan: CT $CTID, $STORAGE, 2 GiB, DNS $HOST, publik nedladdningsportal."
 echo 'Inga DNS- eller routerinställningar ändras.'
 read -r -p "Skriv SKAPA-$CTID för att godkänna den publika portalen på denna IP: " APPROVAL </dev/tty
 [[ $APPROVAL == "SKAPA-$CTID" ]] || { echo 'Avbrutet.'; exit 1; }
@@ -79,6 +79,29 @@ curl -fsSL --retry 2 -o "$FILE" "https://raw.githubusercontent.com/tuffysan/espl
 echo "ec6585a7c364ec68b51021339e85aaf4989bea59d1b9ff9aaa4f09ed23de4165  $FILE" | sha256sum -c -
 tar -xzf "$FILE"
 cd Esplundia-AI-Proxmox-Portal
+# Verify the original RC10 payload first; patch only the staged installer disk size.
+bash install-proxmox.sh --check
+python3 - <<'DISKPATCH'
+from pathlib import Path
+import hashlib
+p=Path('install-proxmox.sh')
+m=Path('SHA256SUMS')
+old=p.read_bytes()
+oldhash=hashlib.sha256(old).hexdigest()
+expected='f01976441f0aee3d19706834683181d98e24e2b0a4c2a96996a450ca8a3cd74a'
+if oldhash!=expected: raise SystemExit('Installer version mismatch')
+new=old
+for a,b in [(b'4 GB disk',b'2 GB disk'),(b'$ROOT_STORAGE:4',b'$ROOT_STORAGE:2')]:
+    if new.count(a)!=1: raise SystemExit('Unexpected installer layout')
+    new=new.replace(a,b)
+manifest=m.read_text()
+entry=oldhash+'  ./install-proxmox.sh'
+if manifest.count(entry)!=1: raise SystemExit('Installer manifest mismatch')
+p.write_bytes(new)
+m.write_text(manifest.replace(entry,hashlib.sha256(new).hexdigest()+'  ./install-proxmox.sh'))
+DISKPATCH
+bash -n install-proxmox.sh
+bash install-proxmox.sh --check
 # Recheck immediately before the installer consumes the static address.
 arping -D -I "$BRIDGE" -c 3 -w 4 "${IP_MODE%/*}" >/dev/null || { echo 'Adressen är inte längre ledig eller ARP-kontrollen misslyckades.'; exit 1; }
 printf '%s\n' "$CTID" "$STORAGE" local "$BRIDGE" "$HOST" "$IP_MODE" "$GATEWAY" public PUBLICERA "SKAPA-$CTID" | bash install-proxmox.sh
